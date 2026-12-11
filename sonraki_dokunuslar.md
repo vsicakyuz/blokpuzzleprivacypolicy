@@ -63,7 +63,21 @@ Yapılacaklar:
 
 Bitince: değiştirdiğin dosyaların listesini ve her dosyada neyi değiştirdiğini özetle. Görev 2'de değişiklik yapmadıysan bunu açıkça yaz. flutter analyze çalıştır ve sonucunu bildir.
 
-## Bu promptla yapılan değişikliklikler ve değişiklikten etkilenen dosyalar:
+---
+
+## Bugün (11 Aralık 2026) — Android / Windows oturumu özeti
+
+**Proje:** `D:\DEV\Projects\blok_puzzle`  
+**Paket:** `com.volkan.blok_puzzle`  
+**Sürüm:** `1.0.0+1` → **`1.0.1+2`**  
+**Git:** commit `cd066d5`, annotated tag **`V12`**  
+**Author:** Volkan `<vsicakyuz@outlook.com.tr>`  
+**Cihaz:** SM X110 — eski paket kaldırıldı, temiz release APK kuruldu  
+**Bu md’deki prompt bölümüne dokunulmadı; aşağıdaki kısım uygulama kaydıdır.**
+
+---
+
+## 1) Bu promptla yapılan değişiklikler
 
 ### Görev 1 — istenmeyen döndürme düzeltmesi
 
@@ -92,13 +106,13 @@ if (!_surukleniyor &&
     !_softDropCalisti &&
     !_hardDropCalisti &&
     _enUzakMesafe <= _dokunmaToleransi) {
-  // iki parmak ters döndürme / 280 ms çift dokunma hard drop / tek dokunma döndürme (aynı)
+  // iki parmak ters döndürme / 280 ms çift dokunma hard drop / tek dokunma döndürme
 }
 ```
 
 `onPanCancel`: `_enUzakMesafe = 0;`
 
-Sonuç: 10 px üstü ama soft/yatay eşiğine ulaşmayan hareketlerde (kısa aşağı, yukarı kaydırma) bırakınca döndürme yok.
+**Sonuç:** 10 px üstü ama soft/yatay eşiğine ulaşmayan hareketlerde (kısa aşağı, yukarı kaydırma) bırakınca döndürme yok.
 
 ### Görev 2 — "Nasıl Oynanır" reklam izni maddesi
 
@@ -148,20 +162,118 @@ Oyun tahtası `Stack` içine `IgnorePointer` bilgi şeridi eklendi (üstte, mevc
 
 **l10n:** yeni anahtar `adButtonInactiveInDeleteMode`
 
-- `lib/l10n/app_tr.arb`
-- `lib/l10n/app_en.arb` (+ `@adButtonInactiveInDeleteMode` metadata)
-- `lib/l10n/app_de.arb`
-- `lib/l10n/app_es.arb`
-- `lib/l10n/app_fr.arb`
-- `lib/l10n/app_id.arb`
-- `lib/l10n/app_ko.arb`
-- `lib/l10n/app_ku.arb`
-- `lib/l10n/app_pt.arb`
-- `lib/l10n/app_ru.arb`
-- `lib/l10n/app_tl.arb`
+- ARB: `app_tr`, `app_en` (+ metadata), `app_de`, `app_es`, `app_fr`, `app_id`, `app_ko`, `app_ku`, `app_pt`, `app_ru`, `app_tl`
+- `flutter gen-l10n` → `app_localizations.dart` + `app_localizations_*.dart`
 
-`flutter gen-l10n` sonrası güncellenen üretilmiş dosyalar:
-- `lib/l10n/app_localizations.dart`
-- `lib/l10n/app_localizations_*.dart` (tr, en, de, es, fr, id, ko, ku, pt, ru, tl)
+`flutter analyze`: No issues found.
 
-`flutter analyze` sonucu: No issues found.
+---
+
+## 2) Prompt sonrası — karşılaşılan sorunlar ve ek düzeltmeler
+
+### 2.1 Nasıl Oynanır — yanlış konum ifadesi + eksik Tüm İstatistikler
+
+**Sorun (cihaz / metin incelemesi):**
+- Gizlilik maddesi “oyun alanının **altındaki** satır” diyordu; gerçek UI’da linkler **Blok Puzzle başlığının altında**, oyun alanının **üstünde**, Nasıl Oynanır ile **aynı satırda**.
+- Tüm İstatistikler için Nasıl Oynanır’da madde yoktu.
+
+**Dosyalar:**
+- `lib/nasil_oynanir_dialog.dart` — `htLinksSection` altına Tüm İstatistikler maddesi eklendi (`Icons.bar_chart`, `l.allStats`, `l.htAllStatsDesc`).
+- Tüm dil ARB’leri + generated l10n:
+  - `htLinksSection`: örn. TR «Alt bağlantılar» → **«Başlık altı bağlantılar»**; EN «Bottom links» → **«Links under the title»**
+  - `htPrivacyDesc`: konum metni başlık altı / oyun alanı üstü olacak şekilde düzeltildi
+  - `htAllStatsDesc`: **yeni** — aynı konum, Nasıl Oynanır ve Gizlilik yanında; dokununca geçmiş oyun/istatistik
+
+### 2.2 Çift parmak ters çevirme çalışmıyordu
+
+**Sorun:** Kullanıcı iki parmakla dokununca ters çevirme tetiklenmiyordu.
+
+**Kök neden:** `Listener` `onPointerUp` / `onPointerCancel`, `GestureDetector.onPanEnd`’den **önce** `_isaretSayisi`’ni düşürüyordu. `onPanEnd` içinde `final ikiParmak = _isaretSayisi >= 2` çoğu zaman **false** kalıyordu.
+
+**Dosya:** `lib/dokunmatik_kontroller.dart`
+
+**Çözüm (özet):**
+```dart
+bool _ikiParmakJest = false; // jest boyunca kilit
+
+onPointerDown: () {
+  _isaretSayisi++;
+  if (_isaretSayisi >= 2) _ikiParmakKilitle();
+}
+
+onPanEnd: () {
+  if (_ikiParmakJest) {
+    widget.dondurTers?.call();
+  } else if (/* tek parmak + tolerans */) { /* döndür / hard drop */ }
+  _ikiParmakJest = false;
+}
+```
+
+### 2.3 Çift parmak denemesinde blok sağa kayıyordu
+
+**Sorun:** İki parmak basınca parça yatay kayıyor, ters çevirme yine gelmiyordu.
+
+**Kök neden:** İkinci parmak inince GestureDetector pan `localPosition` zıplıyor → `delta.dx > 10` yatay sürükleme sanılıyor → `yatayHucreOfseti` ile sütun değişiyor; ayrıca `_surukleniyor` / mesafe bayrakları ters çevirmeyi engelliyordu.
+
+**Dosya:** yine `lib/dokunmatik_kontroller.dart`
+
+**Çözüm — `_ikiParmakKilitle()`:**
+```dart
+void _ikiParmakKilitle() {
+  _ikiParmakJest = true;
+  if (_sonOfset != 0) {
+    _sonOfset = 0;
+    widget.yatayHucreOfseti?.call(0); // sürükleme başlangıç sütununa geri
+  }
+  _surukleniyor = false;
+  _softDropCalisti = false;
+  _hardDropCalisti = false;
+  _enUzakMesafe = 0;
+  widget.softDropBitir?.call();
+}
+```
+
+- `_ikiParmakJest` iken `onPanUpdate` **hemen return** (kaydırmayı yut).
+- `onPanEnd`’de iki parmak varsa mesafe eşiğine bakmadan `dondurTers`.
+
+**Doğrulama:** Tablette test — kullanıcı onayı: ters çevirme düzgün çalışıyor, sağa kayma yok.
+
+---
+
+## 3) Sürüm, paketleme, git
+
+| Madde | Detay |
+|--------|--------|
+| `pubspec.yaml` | `version: 1.0.1+2` |
+| Temizlik | `flutter clean` → `pub get` → `gen-l10n` |
+| Release AAB | `build/app/outputs/bundle/release/app-release.aab` (~73.4 MB) |
+| Release APK | `build/app/outputs/flutter-apk/app-release.apk` (~72.9 MB) |
+| Kurulum | `adb uninstall com.volkan.blok_puzzle` + APK install (SM X110) |
+| Commit | `V12: 1.0.1+2 dokunma ve arayüz düzeltmeleri` (`cd066d5`) |
+| Tag | annotated **`V12`**, tagger Volkan |
+
+Not: `git add -A` ile V12 commit’ine o anki working tree’deki store asset güncellemeleri de girdi; Mac tarafındaki asıl uygulama kodu yukarıdaki dosyalardır.
+
+---
+
+## 4) Dosya → ne değişti (Mac’te hızlı bakış)
+
+| Dosya | Ne oldu |
+|--------|---------|
+| `lib/dokunmatik_kontroller.dart` | 10 px tolerans + `_enUzakMesafe`; sonra `_ikiParmakJest` / `_ikiParmakKilitle` (pointer race + pan zıplaması) |
+| `lib/demo_oyun_ekrani.dart` | Silme modu rozet bilgi şeridi (Görev 3); dispose timer |
+| `lib/nasil_oynanir_dialog.dart` | Tüm İstatistikler maddesi eklendi |
+| `lib/l10n/app_*.arb` (11 dil) | `adButtonInactiveInDeleteMode`; `htLinksSection` / `htPrivacyDesc` düzeltme; `htAllStatsDesc` yeni |
+| `lib/l10n/app_localizations*.dart` | gen-l10n çıktısı |
+| `pubspec.yaml` | 1.0.1+2 |
+| `lib/riza_yoneticisi.dart` | Değişmedi (Görev 2 yalnızca doğrulama) |
+
+---
+
+## 5) Çift parmak nasıl denenir (kısa)
+
+1. Oyun oynanıyor olsun.
+2. Oyun alanına iki parmağı aynı anda, kısa ve sabit dokun (kaydırma yok).
+3. Kaldır → parça **ters** döner.
+4. Tek parmak kısa dokunuş = saat yönü döndürme.
+)
