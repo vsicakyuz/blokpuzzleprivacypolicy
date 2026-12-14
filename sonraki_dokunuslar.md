@@ -1,221 +1,157 @@
-# Andorid tarafında yapılan değişiklikler
+# Android tarafında yapılan değişiklikler
 
-## Uygulanan değişiklik için kullanılan promt:
-
-Bu görevde yalnızca aşağıdaki üç işi yap. Başka hiçbir dosyaya, davranışa veya metne dokunma.
-
-=== GÖREV 1: Dokunmatik kontrolde istenmeyen döndürmeyi düzelt ===
-Dosya: lib/dokunmatik_kontroller.dart
-
-Sorun: onPanEnd içinde döndürme, yalnızca "yatay sürükleme / soft drop / hard drop başlamadı" koşuluna bakarak tetikleniyor. Bu yüzden 20 px'e ulaşmadan bırakılan kısa aşağı çekişler ve her uzunluktaki yukarı kaydırmalar döndürme yapıyor.
-
-Yapılacaklar:
-1. State sınıfına sabit ekle: static const double _dokunmaToleransi = 10; (logical pixel).
-2. Yeni alan ekle: double _enUzakMesafe = 0;
-3. onPanStart içinde _enUzakMesafe = 0; yap.
-4. onPanUpdate içinde, oyun aktifken delta hesaplandıktan hemen sonra _enUzakMesafe değerini mevcut değer ile delta.distance'ın büyük olanıyla güncelle. Bu, dokunuş boyunca başlangıç noktasından ulaşılan en uzak mesafedir (bırakma anındaki konum değil).
-5. onPanEnd içindeki mevcut "if (!_surukleniyor && !_softDropCalisti && !_hardDropCalisti)" koşuluna "&& _enUzakMesafe <= _dokunmaToleransi" ekle. Bu bloğun içi (iki parmak ters döndürme, 280 ms çift dokunma hard drop, tek dokunma döndürme) olduğu gibi kalsın.
-6. onPanCancel içinde _enUzakMesafe = 0; yap.
-
-Değiştirme:
-- Yatay sürükleme eşiği (delta.dx.abs() > 10) aynen kalsın.
-- Soft drop eşiği (delta.dy > 20) aynen kalsın.
-- Hard drop eşiği (hucreGenisligi * 5) aynen kalsın.
-- Çift dokunma hard drop mantığı ve 280 ms süresi aynen kalsın.
-- Oyun aktif değilken çalışan onPanEnd dalı aynen kalsın.
-- KontrolButonlari sınıfına dokunma.
-
-Beklenen davranış:
-- Dokunuş boyunca her yöne en fazla 10 px hareket → bırakınca eskisi gibi döndürme (ve mevcut çift dokunma / iki parmak davranışları).
-- 10 px'i aşan ama yatay kaydırma veya soft drop eşiğine ulaşmayan hareket (ör. 15 px aşağı, ya da yukarı kaydırma) → bırakınca hiçbir şey olmaz.
-- Yatay ve aşağı sürükleme davranışları değişmez.
-
-=== GÖREV 2: "Nasıl Oynanır" içindeki reklam izni açıklaması ===
-Dosyalar: lib/nasil_oynanir_dialog.dart, lib/demo_oyun_ekrani.dart, lib/riza_yoneticisi.dart
-
-Karar: Oyun ekranındaki reklam izni / kişiselleştirme butonu yalnızca Google'ın gizlilik seçenekleri formunun zorunlu olduğu bölgelerde görünüyor. "Nasıl Oynanır" içindeki bu butonu anlatan madde (htAdConsentTitle / htAdConsentDesc) de tam olarak aynı bölgelerde görünmeli; form zorunlu olmayan yerlerde bu madde hiç görünmemeli.
-
-Yapılacaklar:
-1. Butonun görünme koşulunu (demo_oyun_ekrani.dart, riza.rizaUiGoster) ve "Nasıl Oynanır" maddesinin görünme koşulunu (nasil_oynanir_dialog.dart, rizaUiGoster) kontrol et. İkisi de aynı kaynaktan (RizaYoneticisi.rizaUiGoster, yani privacyOptionsRequirementStatus == required) besleniyorsa HİÇBİR DEĞİŞİKLİK YAPMA ve sonuçta "zaten aynı koşula bağlı" diye bildir.
-2. "Nasıl Oynanır" içinde reklam izni butonunu anlatan, rizaUiGoster koşuluna bağlı olmayan başka bir yer (başka bir madde, giriş metni, farklı bir diyalog) bulursan, onu da aynı koşula bağla ve bulduğun yeri bildir.
-3. Butonun ya da maddenin koşulu farklı çıkarsa, ikisini de aynı RizaYoneticisi.rizaUiGoster değerine bağla.
-4. Bu görevde l10n metinlerini değiştirme.
-
-=== GÖREV 3: Satır silme modunda kredi rozetine basılınca bilgi şeridi ===
-Dosya: lib/demo_oyun_ekrani.dart (+ l10n dosyaları)
-
-Şu an _krediRozetiBasildi(), _satirSilmeModu true iken hiçbir şey yapmadan dönüyor.
-
-Yapılacaklar:
-1. _krediRozetiBasildi() içinde: _satirSilmeModu true ise üstte bilgi şeridi göster ve fonksiyondan çık. Diğer erken çıkış koşulları (oyunBitti, reklam molası açık, game over modu, yer paneli açık) mevcut haliyle sessizce çıkmaya devam etsin.
-2. Bilgi şeridi:
-   - Ekranın üst kısmında, oyun tahtasının üzerinde görünsün. Alttaki kontrol butonlarını ve alttaki silme modu etiketini (_silmeModuEtiketi) örtmesin.
-   - Dokunuşları engellemesin (altındaki oyun alanı ve butonlar kullanılabilir kalsın).
-   - Buton içermesin, 3 saniye sonra kendiliğinden kaybolsun.
-   - Şerit açıkken rozete tekrar basılırsa ikinci bir şerit açılmasın.
-   - Renkler uygulamadaki mevcut renk paletinden seçilsin, yeni renk ekleme.
-   - Satır silme modu ve oyun durumu değişmesin; şerit yalnızca bilgi verir.
-3. Metin için yeni l10n anahtarı ekle: adButtonInactiveInDeleteMode
-   - app_tr.arb: "Satır silme modundayken reklam gösterim butonu pasif olur — modu kapatınca bu butonu tekrar kullanabilirsin."
-   - app_en.arb: "The watch-ad button is inactive in row delete mode — turn off the mode to use this button again."
-   - Diğer tüm ARB dosyalarına (de, es, fr, id, ko, ku, pt, ru, tl) aynı anlamın doğal çevirisini ekle. Uygulama içi metinler samimi hitapla yazılıyor; çevirilerde de o dilin samimi hitabını kullan.
-   - Ardından flutter gen-l10n çalıştır ve üretilen app_localizations dosyalarını güncelle.
-
-Bitince: değiştirdiğin dosyaların listesini ve her dosyada neyi değiştirdiğini özetle. Görev 2'de değişiklik yapmadıysan bunu açıkça yaz. flutter analyze çalıştır ve sonucunu bildir.
+Bu belge, Blok Puzzle Android (Windows) oturumlarında yapılan davranış düzeltmelerinin teknik kaydıdır. Amaç: Mac / iOS tarafında aynı davranışın birebir uygulanabilmesi.
 
 ---
 
-## Bugün (11 Aralık 2026) — Android / Windows oturumu özeti
+## 11 Aralık 2026 — Android
 
 **Proje:** `D:\DEV\Projects\blok_puzzle`  
 **Paket:** `com.volkan.blok_puzzle`  
-**Sürüm:** `1.0.0+1` → **`1.0.1+2`**  
-**Git:** commit `cd066d5`, annotated tag **`V12`**  
-**Author:** Volkan `<vsicakyuz@outlook.com.tr>`  
-**Cihaz:** SM X110 — eski paket kaldırıldı, temiz release APK kuruldu  
-**Bu md’deki prompt bölümüne dokunulmadı; aşağıdaki kısım uygulama kaydıdır.**
+**Sürüm (gün sonu):** `1.0.1+2`  
+**Git commit:** `cd066d5`  
+**Annotated tag:** `V12`  
+**Author / Tagger:** Volkan `<vsicakyuz@outlook.com.tr>`  
+**Commit mesajı:** `V12: 1.0.1+2 dokunma ve arayüz düzeltmeleri`
 
 ---
 
-## 1) Bu promptla yapılan değişiklikler
+### A) Prompt ile yapılan değişiklikler
 
-### Görev 1 — istenmeyen döndürme düzeltmesi
+*(Prompt metni burada tekrarlanmıyor; yalnızca uygulanan sonuçlar.)*
 
-**Dosya:** `lib/dokunmatik_kontroller.dart`
+#### A1) İstenmeyen döndürmeyi düzeltme
 
-`_DokunmatikKontrollerState` içine dokunuş mesafesi takibi eklendi. Yatay / soft / hard drop eşikleri ve `KontrolButonlari` aynı bırakıldı.
+**Neden / hangi sorun:**  
+`onPanEnd` içinde döndürme yalnızca “yatay sürükleme / soft drop / hard drop başlamadı” koşullarına bakıyordu. Bu yüzden soft drop eşiğine (20 px) ulaşmayan kısa aşağı çekişler ve her uzunluktaki yukarı kaydırmalar bırakılınca **yanlışlıkla döndürme** tetikliyordu.
 
-Eklenen alanlar:
-```dart
-static const double _dokunmaToleransi = 10;
-double _enUzakMesafe = 0;
-```
+**Etkilenen dosya:** `lib/dokunmatik_kontroller.dart`
 
-`onPanStart`: `_enUzakMesafe = 0;`
+**Yapılan teknik değişiklik:**
+- `static const double _dokunmaToleransi = 10;` eklendi.
+- `double _enUzakMesafe = 0;` eklendi (jest boyunca başlangıç noktasından ulaşılan **en uzak** mesafe).
+- `onPanStart`: `_enUzakMesafe = 0;`
+- `onPanUpdate`: delta hesaplandıktan hemen sonra  
+  `if (delta.distance > _enUzakMesafe) _enUzakMesafe = delta.distance;`
+- `onPanEnd` (oyun aktif) döndürme / tap bloğu koşuluna eklendi:  
+  `&& _enUzakMesafe <= _dokunmaToleransi`
+- `onPanCancel`: `_enUzakMesafe = 0;`
 
-`onPanUpdate`: delta hesaplandıktan hemen sonra:
-```dart
-if (delta.distance > _enUzakMesafe) {
-  _enUzakMesafe = delta.distance;
-}
-```
+**Bilinçli olarak değiştirilmeyenler (iOS’ta da aynı kalsın):**
+- Yatay sürükleme eşiği: `delta.dx.abs() > 10`
+- Soft drop eşiği: `delta.dy > 20`
+- Hard drop eşiği (swipe): `delta.dy > hucreGenisligi * 5`
+- Oyun aktif değilken `onPanEnd` başlatma dalı
+- `KontrolButonlari` sınıfı
 
-`onPanEnd` (oyun aktif dalı) döndürme koşulu:
-```dart
-if (!_surukleniyor &&
-    !_softDropCalisti &&
-    !_hardDropCalisti &&
-    _enUzakMesafe <= _dokunmaToleransi) {
-  // iki parmak ters döndürme / 280 ms çift dokunma hard drop / tek dokunma döndürme
-}
-```
-
-`onPanCancel`: `_enUzakMesafe = 0;`
-
-**Sonuç:** 10 px üstü ama soft/yatay eşiğine ulaşmayan hareketlerde (kısa aşağı, yukarı kaydırma) bırakınca döndürme yok.
-
-### Görev 2 — "Nasıl Oynanır" reklam izni maddesi
-
-**Kod değişikliği yok.**
-
-Kontrol edilen dosyalar:
-- `lib/demo_oyun_ekrani.dart` → buton: `if (riza.rizaUiGoster)`
-- `lib/nasil_oynanir_dialog.dart` → madde: `if (rizaUiGoster)` (`RizaYoneticisi.instance.rizaUiGoster` ile geçiriliyor)
-- `lib/riza_yoneticisi.dart` → kaynak: `privacyOptionsRequirementStatus == required`
-
-İkisi de aynı `RizaYoneticisi.rizaUiGoster` değerine bağlı. `rizaUiGoster` dışında reklam izni butonunu anlatan başka madde bulunmadı.
-
-### Görev 3 — satır silme modunda kredi rozeti bilgi şeridi
-
-**Dosya:** `lib/demo_oyun_ekrani.dart`
-
-State alanları:
-```dart
-bool _silmeModuRozetSeridi = false;
-Timer? _silmeModuRozetSeridiTimer;
-```
-
-`dispose` içinde timer iptal ediliyor.
-
-Yeni yardımcı:
-```dart
-void _silmeModuRozetBilgiSeridiGoster() {
-  if (_silmeModuRozetSeridi) return;
-  setState(() => _silmeModuRozetSeridi = true);
-  _silmeModuRozetSeridiTimer?.cancel();
-  _silmeModuRozetSeridiTimer = Timer(const Duration(seconds: 3), () {
-    if (mounted) setState(() => _silmeModuRozetSeridi = false);
-  });
-}
-```
-
-`_krediRozetiBasildi()` başı:
-```dart
-if (_satirSilmeModu) {
-  _silmeModuRozetBilgiSeridiGoster();
-  return;
-}
-// diğer erken çıkışlar (oyunBitti, reklam molası, game over, yer paneli) sessizce return (aynı)
-```
-
-Oyun tahtası `Stack` içine `IgnorePointer` bilgi şeridi eklendi (üstte, mevcut palet: `0xFF1A2740` / `0xFFE8C547` / `0xFFE8EEF8`). Buton yok; 3 sn sonra kapanır; açıkken tekrar basınca ikinci şerit açılmaz. Alt kontrol butonları ve `_silmeModuEtiketi` örtülmez.
-
-**l10n:** yeni anahtar `adButtonInactiveInDeleteMode`
-
-- ARB: `app_tr`, `app_en` (+ metadata), `app_de`, `app_es`, `app_fr`, `app_id`, `app_ko`, `app_ku`, `app_pt`, `app_ru`, `app_tl`
-- `flutter gen-l10n` → `app_localizations.dart` + `app_localizations_*.dart`
-
-`flutter analyze`: No issues found.
+**Beklenen davranış:**
+- Jest boyunca her yöne ≤ 10 px → bırakınca döndürme (ve o tarihteki çift dokunuş / iki parmak kuralları)
+- 10 px’i aşan ama soft/yatay eşiğine gelmeyen hareket → bırakınca hiçbir şey
+- Yatay ve aşağı sürükleme davranışları aynı
 
 ---
 
-## 2) Prompt sonrası — karşılaşılan sorunlar ve ek düzeltmeler
+#### A2) “Nasıl Oynanır” reklam izni maddesi — görünürlük koşulu
 
-### 2.1 Nasıl Oynanır — yanlış konum ifadesi + eksik Tüm İstatistikler
+**Neden / hangi sorun:**  
+Oyun ekranındaki reklam izni butonu yalnızca Google gizlilik formunun zorunlu olduğu bölgelerde görünüyor. Nasıl Oynanır içindeki ilgili maddenin de **aynı koşula** bağlı olması gerekiyordu; aksi halde bazı bölgelerde metin olup buton olmazdı (veya tersi).
 
-**Sorun (cihaz / metin incelemesi):**
+**Kontrol edilen dosyalar:**
+- `lib/demo_oyun_ekrani.dart` — buton: `if (riza.rizaUiGoster)`
+- `lib/nasil_oynanir_dialog.dart` — madde: `if (rizaUiGoster)` (`RizaYoneticisi.instance.rizaUiGoster` ile geçiriliyor)
+- `lib/riza_yoneticisi.dart` — kaynak: `privacyOptionsRequirementStatus == required` → `rizaUiGoster`
+
+**Sonuç:** Kod değişikliği **yapılmadı**. İkisi zaten aynı `RizaYoneticisi.rizaUiGoster` değerine bağlıydı. iOS’ta da buton ve Nasıl Oynanır maddesi aynı kaynaktan beslenmeli.
+
+---
+
+#### A3) Satır silme modunda kredi / reklam rozeti bilgi şeridi
+
+**Neden / hangi sorun:**  
+`_krediRozetiBasildi()` içinde `_satirSilmeModu == true` iken sessiz `return` vardı. Oyuncu rozete basınca hiçbir geri bildirim almıyordu; butonun bu modda pasif olduğu anlaşılmıyordu.
+
+**Etkilenen dosyalar:**
+- `lib/demo_oyun_ekrani.dart`
+- `lib/l10n/app_tr.arb`, `app_en.arb`, `app_de.arb`, `app_es.arb`, `app_fr.arb`, `app_id.arb`, `app_ko.arb`, `app_ku.arb`, `app_pt.arb`, `app_ru.arb`, `app_tl.arb`
+- `flutter gen-l10n` çıktıları: `lib/l10n/app_localizations.dart`, `app_localizations_*.dart`
+
+**`demo_oyun_ekrani.dart` teknik değişiklik:**
+- State: `bool _silmeModuRozetSeridi = false;`, `Timer? _silmeModuRozetSeridiTimer;`
+- `dispose` içinde timer iptal
+- Yeni metot `_silmeModuRozetBilgiSeridiGoster()`:
+  - Şerit zaten açıksa ikinci kez açılmaz
+  - `setState` ile gösterilir
+  - 3 saniye sonra kapanır
+- `_krediRozetiBasildi()` başında:
+  ```dart
+  if (_satirSilmeModu) {
+    _silmeModuRozetBilgiSeridiGoster();
+    return;
+  }
+  ```
+- Oyun tahtası `Stack` içine üstte `IgnorePointer` şerit (dokunuşları engellemez)
+- Renkler mevcut paletten: arka plan `0xFF1A2740`, kenar `0xFFE8C547`, yazı `0xFFE8EEF8`
+- Satır silme modu / oyun durumu değişmez; reklam açılmaz
+
+**l10n:** yeni anahtar `adButtonInactiveInDeleteMode`  
+- TR: *“Satır silme modundayken reklam gösterim butonu pasif olur — modu kapatınca bu butonu tekrar kullanabilirsin.”*  
+- EN: *“The watch-ad button is inactive in row delete mode — turn off the mode to use this button again.”*  
+- Diğer 9 dilde aynı anlam, samimi hitap
+
+---
+
+### B) Aynı tarihte (11 Aralık) — prompt sonrası ek düzeltmeler
+
+#### B1) Nasıl Oynanır — bağlantı konum metinleri + Tüm İstatistikler maddesi
+
+**Neden / hangi sorun:**
 - Gizlilik maddesi “oyun alanının **altındaki** satır” diyordu; gerçek UI’da linkler **Blok Puzzle başlığının altında**, oyun alanının **üstünde**, Nasıl Oynanır ile **aynı satırda**.
 - Tüm İstatistikler için Nasıl Oynanır’da madde yoktu.
 
-**Dosyalar:**
-- `lib/nasil_oynanir_dialog.dart` — `htLinksSection` altına Tüm İstatistikler maddesi eklendi (`Icons.bar_chart`, `l.allStats`, `l.htAllStatsDesc`).
-- Tüm dil ARB’leri + generated l10n:
-  - `htLinksSection`: örn. TR «Alt bağlantılar» → **«Başlık altı bağlantılar»**; EN «Bottom links» → **«Links under the title»**
-  - `htPrivacyDesc`: konum metni başlık altı / oyun alanı üstü olacak şekilde düzeltildi
-  - `htAllStatsDesc`: **yeni** — aynı konum, Nasıl Oynanır ve Gizlilik yanında; dokununca geçmiş oyun/istatistik
+**Etkilenen dosyalar:**
+- `lib/nasil_oynanir_dialog.dart`
+- Tüm `lib/l10n/app_*.arb` + generated `app_localizations*.dart`
 
-### 2.2 Çift parmak ters çevirme çalışmıyordu
+**`nasil_oynanir_dialog.dart`:**
+- `htLinksSection` altına yeni madde: ikon `Icons.bar_chart`, başlık `l.allStats`, açıklama `l.htAllStatsDesc`
+- Gizlilik maddesi aynı bölümde kaldı
 
-**Sorun:** Kullanıcı iki parmakla dokununca ters çevirme tetiklenmiyordu.
+**l10n değişiklikleri (ör. TR / EN):**
+- `htLinksSection`: «Alt bağlantılar» / «Bottom links» → **«Başlık altı bağlantılar»** / **«Links under the title»**
+- `htPrivacyDesc`: konum → Blok Puzzle başlığının altı, oyun alanının üstü; Nasıl Oynanır ve Tüm İstatistikler yanında
+- `htAllStatsDesc`: **yeni** — aynı konum; Nasıl Oynanır ve Gizlilik yanında; dokununca geçmiş oyun / istatistik
 
-**Kök neden:** `Listener` `onPointerUp` / `onPointerCancel`, `GestureDetector.onPanEnd`’den **önce** `_isaretSayisi`’ni düşürüyordu. `onPanEnd` içinde `final ikiParmak = _isaretSayisi >= 2` çoğu zaman **false** kalıyordu.
+iOS Nasıl Oynanır metinleri Android ile aynı anlam ve konumu anlatmalı.
 
-**Dosya:** `lib/dokunmatik_kontroller.dart`
+---
 
-**Çözüm (özet):**
-```dart
-bool _ikiParmakJest = false; // jest boyunca kilit
+#### B2) Çift parmak ters çevirme tanınmıyordu
 
-onPointerDown: () {
-  _isaretSayisi++;
-  if (_isaretSayisi >= 2) _ikiParmakKilitle();
-}
+**Neden / hangi sorun:**  
+İki parmakla ters çevirme çoğu zaman hiç tetiklenmiyordu.
 
-onPanEnd: () {
-  if (_ikiParmakJest) {
-    widget.dondurTers?.call();
-  } else if (/* tek parmak + tolerans */) { /* döndür / hard drop */ }
-  _ikiParmakJest = false;
-}
-```
+**Kök neden:**  
+`Listener` `onPointerUp` / `onPointerCancel`, `GestureDetector.onPanEnd`’den **önce** `_isaretSayisi`’ni düşürüyordu. `onPanEnd` içinde `final ikiParmak = _isaretSayisi >= 2` çoğu zaman **false** kalıyordu.
 
-### 2.3 Çift parmak denemesinde blok sağa kayıyordu
+**Etkilenen dosya:** `lib/dokunmatik_kontroller.dart`
 
-**Sorun:** İki parmak basınca parça yatay kayıyor, ters çevirme yine gelmiyordu.
+**Çözüm:**
+- `bool _ikiParmakJest = false;` — jest boyunca kilit
+- `onPointerDown`: sayaç ++; `>= 2` ise `_ikiParmakKilitle()`
+- `onPanEnd`: `final ikiParmak = _ikiParmakJest;` (canlı sayaç değil)
+- İki parmaksa `dondurTers`; jest sonunda `_ikiParmakJest = false`
 
-**Kök neden:** İkinci parmak inince GestureDetector pan `localPosition` zıplıyor → `delta.dx > 10` yatay sürükleme sanılıyor → `yatayHucreOfseti` ile sütun değişiyor; ayrıca `_surukleniyor` / mesafe bayrakları ters çevirmeyi engelliyordu.
+---
 
-**Dosya:** yine `lib/dokunmatik_kontroller.dart`
+#### B3) Çift parmak denemesinde blok sağa kayıyordu
+
+**Neden / hangi sorun:**  
+İki parmak basınca parça yatay kayıyor, ters çevirme gelmiyordu.
+
+**Kök neden:**  
+İkinci parmak inince pan `localPosition` zıplıyor → `delta.dx > 10` yatay sürükleme sanılıyor → `yatayHucreOfseti` sütunu değiştiriyor; bayraklar ters çevirmeyi de engelliyordu.
+
+**Etkilenen dosya:** `lib/dokunmatik_kontroller.dart`
 
 **Çözüm — `_ikiParmakKilitle()`:**
 ```dart
@@ -232,48 +168,96 @@ void _ikiParmakKilitle() {
   widget.softDropBitir?.call();
 }
 ```
+- `_ikiParmakJest` iken `onPanUpdate` hemen `return` (kaydırmayı yut)
+- `onPanEnd`’de iki parmak varsa mesafe eşiğine bakmadan `dondurTers`
 
-- `_ikiParmakJest` iken `onPanUpdate` **hemen return** (kaydırmayı yut).
-- `onPanEnd`’de iki parmak varsa mesafe eşiğine bakmadan `dondurTers`.
-
-**Doğrulama:** Tablette test — kullanıcı onayı: ters çevirme düzgün çalışıyor, sağa kayma yok.
-
----
-
-## 3) Sürüm, paketleme, git
-
-| Madde | Detay |
-|--------|--------|
-| `pubspec.yaml` | `version: 1.0.1+2` |
-| Temizlik | `flutter clean` → `pub get` → `gen-l10n` |
-| Release AAB | `build/app/outputs/bundle/release/app-release.aab` (~73.4 MB) |
-| Release APK | `build/app/outputs/flutter-apk/app-release.apk` (~72.9 MB) |
-| Kurulum | `adb uninstall com.volkan.blok_puzzle` + APK install (SM X110) |
-| Commit | `V12: 1.0.1+2 dokunma ve arayüz düzeltmeleri` (`cd066d5`) |
-| Tag | annotated **`V12`**, tagger Volkan |
-
-Not: `git add -A` ile V12 commit’ine o anki working tree’deki store asset güncellemeleri de girdi; Mac tarafındaki asıl uygulama kodu yukarıdaki dosyalardır.
+**Doğrulama:** SM X110 tablette onaylandı.
 
 ---
 
-## 4) Dosya → ne değişti (Mac’te hızlı bakış)
+### C) 11 Aralık — dosya özeti (iOS için öncelik)
 
 | Dosya | Ne oldu |
 |--------|---------|
-| `lib/dokunmatik_kontroller.dart` | 10 px tolerans + `_enUzakMesafe`; sonra `_ikiParmakJest` / `_ikiParmakKilitle` (pointer race + pan zıplaması) |
-| `lib/demo_oyun_ekrani.dart` | Silme modu rozet bilgi şeridi (Görev 3); dispose timer |
-| `lib/nasil_oynanir_dialog.dart` | Tüm İstatistikler maddesi eklendi |
-| `lib/l10n/app_*.arb` (11 dil) | `adButtonInactiveInDeleteMode`; `htLinksSection` / `htPrivacyDesc` düzeltme; `htAllStatsDesc` yeni |
-| `lib/l10n/app_localizations*.dart` | gen-l10n çıktısı |
-| `pubspec.yaml` | 1.0.1+2 |
-| `lib/riza_yoneticisi.dart` | Değişmedi (Görev 2 yalnızca doğrulama) |
+| `lib/dokunmatik_kontroller.dart` | `_dokunmaToleransi` + `_enUzakMesafe`; `_ikiParmakJest` / `_ikiParmakKilitle` |
+| `lib/demo_oyun_ekrani.dart` | Silme modu rozet bilgi şeridi |
+| `lib/nasil_oynanir_dialog.dart` | Tüm İstatistikler maddesi |
+| `lib/l10n/app_*.arb` + generated | `adButtonInactiveInDeleteMode`, `htLinksSection`, `htPrivacyDesc`, `htAllStatsDesc` |
+| `pubspec.yaml` | `1.0.1+2` |
+| `lib/riza_yoneticisi.dart` | Değişmedi (yalnız doğrulama) |
+
+**Git:** tag **`V12`**, commit **`cd066d5`**
 
 ---
 
-## 5) Çift parmak nasıl denenir (kısa)
+## 14 Aralık 2026 — Android
 
-1. Oyun oynanıyor olsun.
-2. Oyun alanına iki parmağı aynı anda, kısa ve sabit dokun (kaydırma yok).
-3. Kaldır → parça **ters** döner.
-4. Tek parmak kısa dokunuş = saat yönü döndürme.
-)
+**Sürüm:** `1.0.1+2` → **`1.0.3+3`**  
+*(Not: Ara sürüm numarası atlanarak 1.0.3+3 kullanıldı; bilinçli olarak böyle bırakıldı.)*  
+**Git commit:** `ebd1b1d`  
+**Annotated tag:** `V13`  
+**Author / Tagger:** Volkan `<vsicakyuz@outlook.com.tr>`  
+**Commit mesajı:** `V13: 1.0.3+3 seri dokunuşta hard drop kaldırıldı`  
+**Cihaz doğrulama:** SM X110 — temiz release APK kuruldu, test başarılı
+
+---
+
+### D) Seri / çift dokunuş hard drop kaldırıldı
+
+**Neden / hangi sorun:**  
+Test kullanıcısı: bloğu hızlı çevirmek için üst üste basınca parça hem dönüyor hem **sertçe aşağı iniyor** (hard drop).  
+Kök neden: `onPanEnd` içinde 280 ms içinde ikinci kısa dokunuş `hardDrop` çağırıyordu. Seri döndürme ile çift dokunuş hard drop aynı jest kanalındaydı.
+
+**Araştırma notu (karar gerekçesi):**  
+Resmi Tetris Mobile vb. ürünlerde alan üzerinde hard drop genelde **aşağı swipe** (ve/veya buton); tek dokunuş zinciri **yalnız döndürme**. Çift dokunuş hard drop niş/klonlarda var; ana hatta jest ayrımı tercih ediliyor.  
+Aşağı çekme (swipe) hard/soft drop Android testinde sorunlu bulunmadığı için **swipe eşiklerine dokunulmadı**.
+
+**Etkilenen dosyalar:**
+- `lib/dokunmatik_kontroller.dart` (davranış)
+- `pubspec.yaml` (`version: 1.0.3+3`)
+
+**`dokunmatik_kontroller.dart` teknik değişiklik:**
+- `DateTime? _sonTap;` alanı **kaldırıldı**
+- `onPanEnd` tek parmak kısa dokunuş dalı eskiden:
+  ```dart
+  if (_sonTap != null && simdi.difference(_sonTap!).inMilliseconds < 280) {
+    widget.hardDrop?.call();
+    _sonTap = null;
+  } else {
+    widget.dondur?.call();
+    _sonTap = simdi;
+  }
+  ```
+- Yeni:
+  ```dart
+  // Seri tek dokunuş hep döndürür; hard drop yalnız aşağı çekme / buton.
+  widget.dondur?.call();
+  ```
+
+**Değiştirilmeyen (iOS’ta da aynı kalsın):**
+- Soft drop: `delta.dy > 20` → `softDropBasla`
+- Hard drop (swipe): `delta.dy > hucreGenisligi * 5` → `hardDrop`
+- Alt kontrol butonu hard drop
+- İki parmak ters çevirme (`_ikiParmakJest` / `_ikiParmakKilitle`)
+- 10 px dokunma toleransı / `_enUzakMesafe` (istenmeyen döndürme koruması)
+
+**Beklenen davranış (Android = iOS hedefi):**
+- Ne kadar hızlı olursa olsun kısa tek dokunuş → **yalnız döndür**
+- Hard drop → aşağı çekme (ve/veya buton), alan çift dokunuşu değil
+
+**Git:** tag **`V13`**, commit **`ebd1b1d`**
+
+*(Aynı commit’e Amazon Appstore görsel asset’leri de girdi: `store_assets/amazon/…`. Bunlar iOS oyun mantığını etkilemez; Mac uygulama kodu için asıl referans yukarıdaki Dart değişiklikleridir.)*
+
+---
+
+## Mac / iOS için kısa kontrol listesi
+
+1. `dokunmatik_kontroller` eşdeğeri: 10 px tolerans + `_enUzakMesafe`; iki parmak kilidi; **seri tap’te hard drop yok**
+2. Satır silme modunda kredi/reklam rozeti → 3 sn bilgi şeridi + l10n
+3. Nasıl Oynanır: reklam izni maddesi = `rizaUiGoster` ile aynı koşul; başlık altı link metinleri; Tüm İstatistikler maddesi
+4. Davranış Android V13 (`ebd1b1d`) ile birebir
+
+---
+
+**Not:** commit versiyonları android tarafına göre yazılmıştır. Mac tarafında bu değişikliklikler yapılmasını talimatını verdiğimde tek seferde, tamamı yapılacaktır ve mac tarafındaki sıradaki kommit versiyonu ile commit atılır. Ancak benim onayım olmadan commit atılmaz.
